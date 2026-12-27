@@ -16,7 +16,7 @@ html,body{background:#0a2a54}#map,#log{background:var(--bg)}header{padding-top:c
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head><body>
 <header><div id="brand"><svg viewBox="0 0 180 180" width="26" height="26" aria-hidden="true"><path transform="rotate(90 90 90)" fill="#fff" d="M90 22L99 36L101 72L160 108V122L101 104L99 138L118 152V162L90 154L62 162V152L81 138L79 104L20 122V108L79 72L81 36Z"/></svg>Spotter</div><span id="msg">Finding your location…</span><button id="tog">Log</button><button id="rel">Relay</button><button id="xl">Excel</button><button id="exp">Back up</button><label>Restore <input id="imp" type="file" accept=".json" hidden></label></header>
-<div id="map"></div><div id="log"><div id="warn"></div><p id="tot"></p><div id="add"></div><p><select id="by"><option value="reg">By aircraft</option><option value="airline">By airline</option><option value="type">By type</option><option value="place">By place</option></select></p><input id="q" type="search" placeholder="Search reg, e.g. G-EZBK" autocapitalize="characters" autocorrect="off" style="font:inherit;width:100%;box-sizing:border-box;padding:.6rem;margin-bottom:.5rem"><div id="list"></div></div>
+<div id="map"></div><div id="log"><div id="warn"></div><p id="tot"></p><div id="add"></div><p><select id="by"><option value="reg">By aircraft</option><option value="airline">By airline</option><option value="type">By type</option><option value="place">By place</option><option value="stats">Stats and badges</option></select></p><input id="q" type="search" placeholder="Search reg, e.g. G-EZBK" autocapitalize="characters" autocorrect="off" style="font:inherit;width:100%;box-sizing:border-box;padding:.6rem;margin-bottom:.5rem"><div id="list"></div></div>
 <script>
 const $=i=>document.getElementById(i);
 let spots=[];try{spots=JSON.parse(localStorage.getItem('spotmap'))||[]}catch(e){}
@@ -36,15 +36,15 @@ async function load(){
   if(!m){m=L.marker([p.lat,p.lon]).addTo(layer).bindPopup('');marks.set(p.hex,m);m.on('popupopen',()=>popup(m))}
   m.p=p;m.setLatLng([p.lat,p.lon]);icon(m)});
  marks.forEach((m,k)=>{if(!live.has(k)&&!m.isPopupOpen()){layer.removeLayer(m);marks.delete(k)}});
- $('msg').textContent=live.size+' planes nearby. Orange = seen.'}
+ $('msg').textContent=live.size+' nearby. Orange = seen, ★ new type'}
 const SIZE={A1:24,A2:28,A3:36,A4:42,A5:50,A7:28};
-function icon(m){const c=spots.some(x=>x.reg==m.p.r)?'#c2410c':'#0b3f86',z=SIZE[m.p.category]||32;m.setIcon(L.divIcon({className:'',iconSize:[z,z],html:`<svg viewBox="10 10 160 160" width="${z}" height="${z}" style="transform:rotate(${Number(m.p.track)||0}deg)"><path fill="${c}" stroke="#fff" stroke-width="9" paint-order="stroke" d="M90 22L99 36L101 72L160 108V122L101 104L99 138L118 152V162L90 154L62 162V152L81 138L79 104L20 122V108L79 72L81 36Z"/></svg>`}))}
+function icon(m){const star=m.p.t&&!spots.some(x=>x.type==m.p.t),c=spots.some(x=>x.reg==m.p.r)?'#c2410c':'#0b3f86',z=SIZE[m.p.category]||32;m.setIcon(L.divIcon({className:'',iconSize:[z,z],html:`<svg viewBox="10 10 160 160" width="${z}" height="${z}" style="transform:rotate(${Number(m.p.track)||0}deg)"><path fill="${c}" stroke="#fff" stroke-width="9" paint-order="stroke" d="M90 22L99 36L101 72L160 108V122L101 104L99 138L118 152V162L90 154L62 162V152L81 138L79 104L20 122V108L79 72L81 36Z"/></svg>${star?'<b style="position:absolute;top:-8px;right:-6px;font-size:18px;color:#f5b301;text-shadow:0 0 2px #000">★</b>':''}`}))}
 async function popup(m){
  const p=m.p,box=document.createElement('div'),code=(p.flight||'').slice(0,3);let airline=AIR[code]||'',route='',flight=(p.flight||'').trim();
  const t=document.createElement('p'),b=document.createElement('button');box.append(t,b);
- const show=()=>{const n=spots.filter(x=>x.reg==p.r).length;t.textContent=[p.r,airline,p.desc||p.t,route,flight,n?'seen '+n+'×':'new to you'].filter(Boolean).join(', ')};
+ const show=()=>{const n=spots.filter(x=>x.reg==p.r).length;t.textContent=[p.r,airline,p.desc||p.t,route,flight,n?'seen '+n+'×':'new to you',p.t&&!spots.some(x=>x.type==p.t)?'★ new type':''].filter(Boolean).join(', ')};
  show();b.textContent='Mark as spotted';
- b.onclick=()=>{spots.push({reg:p.r,type:p.t||'',airline,route,place,date:new Date().toLocaleDateString('en-CA')});save();icon(m);show();b.textContent='Spotted ✓';b.disabled=true};
+ b.onclick=()=>{spots.push({reg:p.r,type:p.t||'',heli:p.category=='A7',airline,route,place,date:new Date().toLocaleDateString('en-CA')});save();marks.forEach(icon);show();b.textContent='Spotted ✓';b.disabled=true};
  m.setPopupContent(box);
  const call=(p.flight||'').trim();
  if(call)json('https://api.adsbdb.com/v0/callsign/'+encodeURIComponent(call)).then(d=>{const f=d.response.flightroute,n=x=>x.municipality||x.iata_code;flight=f.callsign_iata||call;route=n(f.origin)+' to '+n(f.destination);show()}).catch(()=>{});
@@ -62,7 +62,15 @@ function top_(){const n=a=>new Set(a.filter(Boolean)).size,month=new Date().toLo
  let last=0;try{last=Number(localStorage.getItem('backedUp'))||0}catch(e){}
  $('warn').textContent=spots.length&&Date.now()-last>14*864e5?(last?'It’s over two weeks since your last backup.':'You haven’t backed up yet.')+' Tap Back up to keep your log safe.':'';
  const b=document.createElement('button');b.textContent='+ Add sighting';b.onclick=()=>edit(b,{date:new Date().toLocaleDateString('en-CA')});$('add').replaceChildren(b)}
-function render(){top_();const k=$('by').value,g={},norm=v=>v.toUpperCase().replace(/[^A-Z0-9]/g,''),q=norm($('q').value);spots.filter(s=>norm(s.reg).includes(q)).forEach(s=>(g[(k=='airline'?brand(s[k]||''):s[k])||'Not recorded']??=[]).push(s));
+function stats(){const out=[],add=(t,v)=>{const e=document.createElement(t);e.textContent=v;out.push(e)};
+ const top=(title,key)=>{const c={};spots.forEach(s=>{const v=key(s);if(v)c[v]=(c[v]||0)+1});add('h3',title);const a=Object.entries(c).sort((x,y)=>y[1]-x[1]).slice(0,5);a.forEach(([n,v])=>add('div',n+': '+v+'×'));if(!a.length)add('div','Nothing yet')};
+ top('Most seen aircraft',s=>s.reg);top('Top airlines',s=>brand(s.airline||''));top('Best places',s=>s.place);
+ const first={};spots.forEach(s=>{if(!first[s.reg]||s.date<first[s.reg])first[s.reg]=s.date});const m={};Object.values(first).forEach(d=>m[d.slice(0,7)]=(m[d.slice(0,7)]||0)+1);
+ add('h3','New aircraft by month');Object.keys(m).sort().reverse().slice(0,12).forEach(k=>add('div',k.split('-').reverse().join('/')+': '+m[k]));
+ const n=a=>new Set(a.filter(Boolean)).size,ac=Object.keys(first).length,types=spots.map(s=>(s.type||'').toUpperCase());add('h3','Badges');
+ [...[1,10,50,100,250,500,1000].map(x=>[x+(x==1?' aircraft logged':' aircraft'),ac>=x]),['10 airlines',n(spots.map(s=>brand(s.airline||'')))>=10],['10 types',n(types)>=10],['25 types',n(types)>=25],['First A380',types.includes('A388')],['First 747',types.some(t=>/^B74/.test(t))],['First 787',types.some(t=>/^B78/.test(t))],['First A350',types.some(t=>/^A35/.test(t))],['First helicopter',spots.some(s=>s.heli)]].forEach(([t,got])=>add('div',(got?'🏅 ':'🔒 ')+t));
+ $('list').replaceChildren(...out)}
+function render(){top_();$('q').style.display=$('by').value=='stats'?'none':'';if($('by').value=='stats')return stats();const k=$('by').value,g={},norm=v=>v.toUpperCase().replace(/[^A-Z0-9]/g,''),q=norm($('q').value);spots.filter(s=>norm(s.reg).includes(q)).forEach(s=>(g[(k=='airline'?brand(s[k]||''):s[k])||'Not recorded']??=[]).push(s));
  $('list').replaceChildren(...Object.entries(g).sort((a,b)=>b[1].length-a[1].length).map(([n,a])=>{const d=document.createElement('details'),s=document.createElement('summary');const last=a.map(x=>x.date).sort().pop().split('-').reverse().join('/');s.textContent=n+' (seen '+a.length+'×, last '+last+')';if(k=='airline'&&FLEET[n]){const c=new Set(spots.filter(x=>brand(x.airline||'')==n).map(x=>x.reg)).size;const pc=document.createElement('p');pc.style.fontStyle='italic';pc.textContent='Fleet seen: '+c+' of about '+FLEET[n]+' aircraft = '+Math.min(100,c/FLEET[n]*100).toFixed(1)+'%';d.append(pc)}d.open=!!q;const nm=document.createElement('b');nm.textContent=n;const sub=document.createElement('span');sub.textContent=s.textContent.slice(n.length).trim();if(k=='airline')sub.style.cssText='display:block;padding-left:1.1em';s.replaceChildren(nm,k=='airline'?'':' ',sub);d.append(s);
   [...a].reverse().sort((x,y)=>y.date.localeCompare(x.date)).forEach(x=>{const r=document.createElement('p'),btn=document.createElement('button');const rg=document.createElement('b');rg.textContent=x.reg;r.className='e';r.append(rg,['',x.type,x.airline,x.route,x.place,x.date.split('-').reverse().join('/')].filter((v,i)=>!i||v).join(', ')+' ');btn.textContent='Remove';btn.onclick=()=>{spots.splice(spots.indexOf(x),1);save();render();marks.forEach(icon)};const ed=document.createElement('button');ed.textContent='Edit';ed.onclick=()=>edit(r,x);r.append(ed,' ',btn);d.append(r)});return d}));
  if(!Object.keys(g).length)$('list').textContent=spots.length?'Not in your log yet.':'Nothing yet. Tap a plane on the map to mark it.'}
