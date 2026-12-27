@@ -9,8 +9,9 @@ button,select{font:inherit;padding:.5rem .7rem;border-radius:6px;border:1px soli
 #map,#log{flex:1;min-height:0}#log{display:none;overflow:auto;padding:0 .8rem}summary{padding:.6rem 0;border-bottom:1px solid var(--line)}
 .p{font-size:24px;line-height:24px;color:#0b5cad;text-shadow:0 0 3px #fff}.p.s{color:#c2410c}.leaflet-popup-content{color:#12243a}.leaflet-popup-content button{background:#0b5cad;color:#fff;width:100%}
 header{background:#0a2a54;color:#fff;justify-content:center}#msg{flex:0 0 100%;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(13px,3.9vw,16px)}header button,header label{background:transparent;color:#fff;border-color:#6f8bb5}
-</style></head><body>
-<header><span id="msg">Finding your location…</span><button id="tog">My log</button><button id="rel">Relay</button><button id="exp">Back up</button><label>Restore <input id="imp" type="file" accept=".json" hidden></label></header>
+</style><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head><body>
+<header><span id="msg">Finding your location…</span><button id="tog">My log</button><button id="rel">Relay</button><button id="xl">Excel</button><button id="exp">Back up</button><label>Restore <input id="imp" type="file" accept=".json" hidden></label></header>
 <div id="map"></div><div id="log"><p><select id="by"><option value="reg">By aircraft</option><option value="airline">By airline</option><option value="type">By type</option><option value="place">By place</option></select></p><div id="list"></div></div>
 <script>
 const $=i=>document.getElementById(i);
@@ -50,6 +51,7 @@ function render(){const k=$('by').value,g={};spots.forEach(s=>(g[s[k]||'Not reco
   a.forEach(x=>{const r=document.createElement('p'),btn=document.createElement('button');r.textContent=[x.reg,x.type,x.airline,x.route,x.place,x.date.split('-').reverse().join('/')].filter(Boolean).join(', ')+' ';btn.textContent='Remove';btn.onclick=()=>{spots.splice(spots.indexOf(x),1);save();render();marks.forEach(icon)};r.append(btn);d.append(r)});return d}));
  if(!spots.length)$('list').textContent='Nothing yet. Tap a plane on the map to mark it.'}
 $('by').onchange=render;
+$('xl').onclick=()=>{if(!spots.length){$('msg').textContent='Nothing to export yet';return}const ws=XLSX.utils.json_to_sheet(spots.map(s=>({Registration:s.reg,Airline:s.airline||'',Type:s.type||'',Route:s.route||'',Seen:s.date.split('-').reverse().join('/'),Where:s.place||'','Times seen':spots.filter(x=>x.reg==s.reg).length})));ws['!cols']=[14,24,10,32,12,22,11].map(wch=>({wch}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Spotted');XLSX.writeFile(wb,'spotted-aircraft.xlsx')};
 $('imp').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d))throw 0;const seen=new Set(spots.map(s=>JSON.stringify(s)));spots.push(...d.filter(s=>s&&s.reg&&s.date&&!seen.has(JSON.stringify(s))));save();render();marks.forEach(icon);$('msg').textContent='Backup restored'}catch(x){$('msg').textContent='That file is not a backup'}};
 $('rel').onclick=()=>{const u=prompt('Relay address',localStorage.getItem('relay')||'https://royal-block-49ff.sebrak-430.workers.dev');if(u&&u.startsWith('https://')){localStorage.setItem('relay',u.trim().replace(/\/+$/,''));load()}};
 $('tog').onclick=()=>{const l=$('log').style.display!='block';$('log').style.display=l?'block':'none';$('map').style.display=l?'none':'';$('tog').textContent=l?'Map':'My log';if(l)render();else map.invalidateSize()};
