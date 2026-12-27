@@ -1,15 +1,16 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Plane spotter map</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="Spotter"><title>Plane spotter map</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
 :root{--bg:#eef3f7;--ink:#12243a;--line:#c9d5e0;color-scheme:light}@media(prefers-color-scheme:dark){:root{--bg:#0d1826;--ink:#e8f0f8;--line:#2c4159;color-scheme:dark}}
 html,body{height:100%;margin:0}body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
-header{display:flex;gap:.4rem;padding:.5rem;align-items:center;flex-wrap:wrap}#msg{flex:1;min-width:10rem}
+header label{padding:.5rem .7rem;border:1px solid var(--line);border-radius:6px}header{display:flex;gap:.4rem;padding:.5rem;align-items:center;flex-wrap:wrap}#msg{flex:1;min-width:10rem}
 button,select{font:inherit;padding:.5rem .7rem;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 #map,#log{flex:1;min-height:0}#log{display:none;overflow:auto;padding:0 .8rem}summary{padding:.6rem 0;border-bottom:1px solid var(--line)}
 .p{font-size:24px;line-height:24px;color:#0b5cad;text-shadow:0 0 3px #fff}.p.s{color:#c2410c}.leaflet-popup-content{color:#12243a}.leaflet-popup-content button{background:#0b5cad;color:#fff;width:100%}
+header{background:#0a2a54;color:#fff;justify-content:center}#msg{flex:0 0 100%;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(13px,3.9vw,16px)}header button,header label{background:transparent;color:#fff;border-color:#6f8bb5}
 </style></head><body>
-<header><span id="msg">Finding your location…</span><button id="tog">My log</button><button id="rel">Relay</button><button id="exp">Back up</button></header>
+<header><span id="msg">Finding your location…</span><button id="tog">My log</button><button id="rel">Relay</button><button id="exp">Back up</button><label>Restore <input id="imp" type="file" accept=".json" hidden></label></header>
 <div id="map"></div><div id="log"><p><select id="by"><option value="reg">By aircraft</option><option value="airline">By airline</option><option value="type">By type</option><option value="place">By place</option></select></p><div id="list"></div></div>
 <script>
 const $=i=>document.getElementById(i);
@@ -17,12 +18,12 @@ let spots=[];try{spots=JSON.parse(localStorage.getItem('spotmap'))||[]}catch(e){
 const save=()=>{try{localStorage.setItem('spotmap',JSON.stringify(spots))}catch(e){$('msg').textContent='Could not save on this device'}};
 const AIR={BAW:'British Airways',SHT:'British Airways',CFE:'BA Cityflyer',EZY:'easyJet',EJU:'easyJet Europe',EZS:'easyJet Switzerland',RYR:'Ryanair',RUK:'Ryanair UK',EXS:'Jet2',TOM:'TUI',VIR:'Virgin Atlantic',LOG:'Loganair',WZZ:'Wizz Air',WUK:'Wizz Air UK',EIN:'Aer Lingus',DLH:'Lufthansa',AFR:'Air France',KLM:'KLM',UAE:'Emirates',QTR:'Qatar Airways',ETD:'Etihad',AAL:'American Airlines',UAL:'United',DAL:'Delta',ACA:'Air Canada',THY:'Turkish Airlines',IBE:'Iberia',VLG:'Vueling',TAP:'TAP',SAS:'SAS',SWR:'Swiss',AUA:'Austrian',FDX:'FedEx',UPS:'UPS'};
 const map=L.map('map').setView([52.5,-1.5],9);
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Map: Esri. Flights: adsb.lol, airplanes.live, adsb.fi'}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Map: Esri. Flight data: <a href="https://adsb.lol">adsb.lol</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>'}).addTo(map);
 const layer=L.layerGroup().addTo(map),marks=new Map();let here=null,place='',busy=false;
 async function json(u){const r=await fetch(u,{signal:AbortSignal.timeout(8000)});if(!r.ok)throw 0;return r.json()}
 async function load(){
  if(busy||document.hidden)return;busy=true;const c=map.getCenter(),a=c.lat.toFixed(3),o=c.lng.toFixed(3);let list=null;
- const relay=localStorage.getItem('relay');
+ const relay=localStorage.getItem('relay')||'https://royal-block-49ff.sebrak-430.workers.dev';
  if(relay){try{list=(await json(`${relay}?lat=${a}&lon=${o}`)).ac}catch(e){}}
  busy=false;if(!list){$('msg').textContent=relay?'Relay could not get flight data':'Tap Relay and paste your relay address';return}
  const live=new Set();
@@ -30,24 +31,27 @@ async function load(){
   if(!m){m=L.marker([p.lat,p.lon]).addTo(layer).bindPopup('');marks.set(p.hex,m);m.on('popupopen',()=>popup(m))}
   m.p=p;m.setLatLng([p.lat,p.lon]);icon(m)});
  marks.forEach((m,k)=>{if(!live.has(k)&&!m.isPopupOpen()){layer.removeLayer(m);marks.delete(k)}});
- $('msg').textContent=live.size+' planes nearby. Orange means seen before.'}
+ $('msg').textContent=live.size+' planes nearby. Orange = seen.'}
 function icon(m){const s=spots.some(x=>x.reg==m.p.r);m.setIcon(L.divIcon({className:'',iconSize:[24,24],html:`<div class="p${s?' s':''}" style="transform:rotate(${(Number(m.p.track)||0)-90}deg)">✈︎</div>`}))}
 async function popup(m){
- const p=m.p,box=document.createElement('div'),code=(p.flight||'').slice(0,3);let airline=AIR[code]||'';
+ const p=m.p,box=document.createElement('div'),code=(p.flight||'').slice(0,3);let airline=AIR[code]||'',route='',flight=(p.flight||'').trim();
  const t=document.createElement('p'),b=document.createElement('button');box.append(t,b);
- const show=()=>{const n=spots.filter(x=>x.reg==p.r).length;t.textContent=[p.r,p.t,airline,p.flight&&p.flight.trim(),n?'seen '+n+'×':'new to you'].filter(Boolean).join(', ')};
+ const show=()=>{const n=spots.filter(x=>x.reg==p.r).length;t.textContent=[p.r,airline,p.desc||p.t,route,flight,n?'seen '+n+'×':'new to you'].filter(Boolean).join(', ')};
  show();b.textContent='Mark as spotted';
- b.onclick=()=>{spots.push({reg:p.r,type:p.t||'',airline,place,date:new Date().toLocaleDateString('en-CA')});save();icon(m);show();b.textContent='Spotted ✓';b.disabled=true};
+ b.onclick=()=>{spots.push({reg:p.r,type:p.t||'',airline,route,place,date:new Date().toLocaleDateString('en-CA')});save();icon(m);show();b.textContent='Spotted ✓';b.disabled=true};
  m.setPopupContent(box);
+ const call=(p.flight||'').trim();
+ if(call)json('https://api.adsbdb.com/v0/callsign/'+encodeURIComponent(call)).then(d=>{const f=d.response.flightroute,n=x=>x.municipality||x.iata_code;flight=f.callsign_iata||call;route=n(f.origin)+' to '+n(f.destination);show()}).catch(()=>{});
  if(!airline){try{const d=await json('https://api.adsbdb.com/v0/aircraft/'+encodeURIComponent(p.hex));airline=d.response.aircraft.registered_owner||'';show()}catch(e){}}}
 async function locate(lat,lon){here=[lat,lon];map.setView(here,10);L.circleMarker(here,{radius:6}).addTo(map);place=lat.toFixed(2)+', '+lon.toFixed(2);load();
  try{const d=await json(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);place=d.locality||d.city||place}catch(e){}}
 function render(){const k=$('by').value,g={};spots.forEach(s=>(g[s[k]||'Not recorded']??=[]).push(s));
  $('list').replaceChildren(...Object.entries(g).sort((a,b)=>b[1].length-a[1].length).map(([n,a])=>{const d=document.createElement('details'),s=document.createElement('summary');s.textContent=n+' (seen '+a.length+'×)';d.append(s);
-  a.forEach(x=>{const r=document.createElement('p'),btn=document.createElement('button');r.textContent=[x.reg,x.type,x.airline,x.place,x.date.split('-').reverse().join('/')].filter(Boolean).join(', ')+' ';btn.textContent='Remove';btn.onclick=()=>{spots.splice(spots.indexOf(x),1);save();render();marks.forEach(icon)};r.append(btn);d.append(r)});return d}));
+  a.forEach(x=>{const r=document.createElement('p'),btn=document.createElement('button');r.textContent=[x.reg,x.type,x.airline,x.route,x.place,x.date.split('-').reverse().join('/')].filter(Boolean).join(', ')+' ';btn.textContent='Remove';btn.onclick=()=>{spots.splice(spots.indexOf(x),1);save();render();marks.forEach(icon)};r.append(btn);d.append(r)});return d}));
  if(!spots.length)$('list').textContent='Nothing yet. Tap a plane on the map to mark it.'}
 $('by').onchange=render;
-$('rel').onclick=()=>{const u=prompt('Relay address',localStorage.getItem('relay')||'https://');if(u&&u.startsWith('https://')){localStorage.setItem('relay',u.trim().replace(/\/+$/,''));load()}};
+$('imp').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d))throw 0;const seen=new Set(spots.map(s=>JSON.stringify(s)));spots.push(...d.filter(s=>s&&s.reg&&s.date&&!seen.has(JSON.stringify(s))));save();render();marks.forEach(icon);$('msg').textContent='Backup restored'}catch(x){$('msg').textContent='That file is not a backup'}};
+$('rel').onclick=()=>{const u=prompt('Relay address',localStorage.getItem('relay')||'https://royal-block-49ff.sebrak-430.workers.dev');if(u&&u.startsWith('https://')){localStorage.setItem('relay',u.trim().replace(/\/+$/,''));load()}};
 $('tog').onclick=()=>{const l=$('log').style.display!='block';$('log').style.display=l?'block':'none';$('map').style.display=l?'none':'';$('tog').textContent=l?'Map':'My log';if(l)render();else map.invalidateSize()};
 $('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(spots)],{type:'application/json'}));a.download='spotting-log.json';a.click()};
 const noGeo=()=>{$('msg').textContent='Location unavailable. Tap the map where you are.';map.once('click',e=>locate(e.latlng.lat,e.latlng.lng))};
