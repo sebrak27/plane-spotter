@@ -13,6 +13,7 @@ header{gap:.3rem}header button,header label{white-space:nowrap;padding:.4rem .6r
 html,body{background:#0a2a54}#map,#log{background:var(--bg)}header{padding-top:calc(env(safe-area-inset-top,0px) + .5rem)}#brand{flex:0 0 100%;display:flex;justify-content:center;align-items:center;gap:.4rem;font-weight:700;font-size:20px}body{box-sizing:border-box;padding-bottom:env(safe-area-inset-bottom,0px)}
 .e{background:#dbe8f7;border:1px solid #a9c2e0;border-radius:8px;padding:.6rem .7rem;margin:.6rem 0}@media(prefers-color-scheme:dark){.e{background:#1b3150;border-color:#35557f}}
 .p{}#map .leaflet-tile{filter:saturate(.45) brightness(1.06)}#warn{margin-top:.6rem;font-weight:700;color:#c2410c}
+.e button{font-size:12px;line-height:1.2;padding:.2rem .5rem;border-radius:5px;vertical-align:middle}
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head><body>
 <header><div id="brand"><svg viewBox="0 0 180 180" width="26" height="26" aria-hidden="true"><path transform="rotate(90 90 90)" fill="#fff" d="M90 22L99 36L101 72L160 108V122L101 104L99 138L118 152V162L90 154L62 162V152L81 138L79 104L20 122V108L79 72L81 36Z"/></svg>Spotter</div><span id="msg">Finding your location…</span><button id="tog">Log</button><button id="rel">Relay</button><button id="xl">Excel</button><button id="exp">Back up</button><label>Restore <input id="imp" type="file" accept=".json" hidden></label></header>
